@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flood Frequency Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827; --panel2:#1a2333;
+    --accent:#38bdf8; --accent2:#22d3ee; --accent3:#a78bfa; --accent4:#f472b6;
+    --text:#e5e7eb; --muted:#94a3b8; --border:#243043;
+    --good:#34d399; --warn:#fbbf24; --danger:#f87171;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;background:linear-gradient(180deg,#0b1220,#0f172a 40%);color:var(--text);padding:24px;min-height:100vh;}
+  h1{font-size:1.6rem;margin:0 0 4px 0;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700;}
+  .subtitle{color:var(--muted);margin-bottom:24px;font-size:0.95rem;}
+  .container{max-width:1250px;margin:0 auto;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:20px;}
+  .card h2{font-size:1.05rem;margin:0 0 14px 0;color:var(--accent2);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;}
+  .tab-btn{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--muted);cursor:pointer;font-size:0.9rem;transition:all .15s;}
+  .tab-btn.active{background:var(--accent);color:#04212f;font-weight:600;border-color:var(--accent);}
+  .tab-content{display:none;} .tab-content.active{display:block;}
+  input[type=file]{width:100%;padding:10px;background:var(--panel2);border:1px dashed var(--border);border-radius:10px;color:var(--text);font-size:0.85rem;}
+  select, input[type=text], input[type=number]{width:100%;padding:9px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.9rem;margin-top:6px;}
+  label{font-size:0.82rem;color:var(--muted);display:block;margin-top:10px;}
+  textarea{width:100%;min-height:160px;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;font-family:monospace;font-size:0.9rem;resize:vertical;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  button{cursor:pointer;border:none;border-radius:10px;padding:11px 18px;font-size:0.9rem;font-weight:600;transition:all .15s;}
+  .btn-primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#04212f;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border);}
+  .btn-secondary:hover{border-color:var(--accent);}
+  .btn-pdf{background:linear-gradient(90deg,#f472b6,#fb7185);color:#3a0619;}
+  .btn-pdf:hover{filter:brightness(1.08);}
+  table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+  th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--border);}
+  th:first-child,td:first-child{text-align:left;}
+  th{color:var(--accent2);font-weight:600;background:var(--panel2);}
+  tr:hover td{background:rgba(56,189,248,0.05);}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px;}
+  .stat-box{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;}
+  .stat-box .val{font-size:1.1rem;font-weight:700;color:var(--accent);}
+  .stat-box .lbl{font-size:0.7rem;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.4px;}
+  .chart-wrap{position:relative;height:440px;background:var(--panel2);border-radius:10px;padding:14px;border:1px solid var(--border);}
+  .status{padding:10px 14px;border-radius:8px;font-size:0.85rem;margin-top:10px;display:none;}
+  .status.error{background:rgba(248,113,113,0.12);color:var(--danger);border:1px solid rgba(248,113,113,0.3);display:block;}
+  .status.success{background:rgba(52,211,153,0.12);color:var(--good);border:1px solid rgba(52,211,153,0.3);display:block;}
+  .hint{font-size:0.78rem;color:var(--muted);margin-top:6px;line-height:1.5;}
+  .full{grid-column:1/-1;}
+  .method-tag{display:inline-block;padding:2px 10px;border-radius:20px;font-size:0.72rem;font-weight:600;}
+  .tag-gumbel{background:rgba(56,189,248,0.15);color:var(--accent);}
+  .tag-lp3{background:rgba(52,211,153,0.15);color:var(--good);}
+  .tag-logn{background:rgba(167,139,250,0.15);color:var(--accent3);}
+  .tag-wakeby{background:rgba(244,114,182,0.15);color:var(--accent4);}
+  .footer-note{color:var(--muted);font-size:0.78rem;text-align:center;margin-top:20px;line-height:1.6;}
+  #manualRows{max-height:260px;overflow-y:auto;margin-top:10px;}
+  .manual-row{display:flex;gap:8px;margin-bottom:6px;}
+  .manual-row input{margin-top:0;}
+  .rm-btn{background:var(--panel2);color:var(--danger);border:1px solid var(--border);border-radius:8px;padding:0 12px;}
+  .gof-badge{padding:3px 10px;border-radius:20px;font-size:0.78rem;font-weight:600;}
+  .gof-pass{background:rgba(52,211,153,0.15);color:var(--good);}
+  .gof-fail{background:rgba(248,113,113,0.15);color:var(--danger);}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Flood Frequency Analysis</h1>
+  <div class="subtitle">UPLOAD YOUR DISCHARGE SERIES</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Input Data</h2>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('upload')">📁 Upload Excel</button>
+        <button class="tab-btn" onclick="switchTab('manual')">✏️ Manual Entry</button>
+      </div>
+
+      <div id="tab-upload" class="tab-content active">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+        <label>Sheet</label>
+        <select id="sheetSelect" onchange="onSheetChange()"><option>—</option></select>
+        <label>Column containing peak flow / discharge values</label>
+        <select id="colSelect" onchange="onColChange()"><option>—</option></select>
+        <div class="hint">The first row is treated as a header if it looks like text. Any column length is supported — just pick the column with your discharge/flow values (e.g. m³/s or cfs).</div>
+      </div>
+
+      <div id="tab-manual" class="tab-content">
+        <label>Paste values (one per line, or comma-separated)</label>
+        <textarea id="manualPaste" placeholder="1250&#10;980&#10;1430&#10;1105&#10;...">1250
+980
+1430
+1105
+1670
+890
+1340
+1050
+1580
+1220
+760
+1390
+1180
+1495
+1010</textarea>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn-secondary" onclick="loadManualPaste()">Load values ↓</button>
+          <span class="hint" style="margin:0;">or edit rows directly below</span>
+        </div>
+        <div id="manualRows"></div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn-secondary" onclick="addManualRow()">+ Add row</button>
+        </div>
+      </div>
+
+      <div id="statusMsg" class="status"></div>
+
+      <div class="row" style="margin-top:16px;">
+        <button class="btn-primary" onclick="runAnalysis()">▶ Run Frequency Analysis</button>
+        <button class="btn-secondary" onclick="clearAll()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Series Summary</h2>
+      <div id="seriesSummary" class="hint">No data loaded yet.</div>
+      <div class="stat-grid" id="statGrid" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="card full" id="resultsCard" style="display:none;">
+    <h2>3. Estimated Flood Discharge by Return Period
+      <span class="method-tag tag-gumbel">Gumbel</span>
+      <span class="method-tag tag-logn">Log-Normal</span>
+      <span class="method-tag tag-lp3">Log-Pearson III</span>
+      <span class="method-tag tag-wakeby">Wakeby</span>
+    </h2>
+    <div style="overflow-x:auto;">
+      <table id="resultsTable"></table>
+    </div>
+  </div>
+
+  <div class="card full" id="gofCard" style="display:none;">
+    <h2>4. Goodness-of-Fit — Kolmogorov–Smirnov Test</h2>
+    <div id="gofSummary" class="hint" style="margin-bottom:10px;"></div>
+    <div style="overflow-x:auto;">
+      <table id="gofTable"></table>
+    </div>
+    <div class="hint">D<sub>max</sub> is the maximum absolute difference between the empirical and fitted CDFs. Critical value uses the standard asymptotic approximation D<sub>crit</sub> ≈ 1.36/√N at α = 0.05. Smaller D indicates a better fit; "Pass" means D<sub>max</sub> &lt; D<sub>crit</sub> (fit not rejected at 5% significance).</div>
+  </div>
+
+  <div class="card full" id="chartCard" style="display:none;">
+    <h2>5. Flood Frequency Curve</h2>
+    <div class="chart-wrap"><canvas id="freqChart"></canvas></div>
+    <div class="hint">X-axis: return period (log scale). Points = empirical data (Weibull plotting position). Lines = fitted distributions.</div>
+  </div>
+
+  <div class="card full" id="reportCard" style="display:none;">
+    <h2>6. Full Report</h2>
+    <div class="hint" style="margin-bottom:10px;">Flood Frequency Report</div>
+    <div class="row">
+      <button class="btn-pdf" onclick="generatePDF()">📄 Download Full PDF Report</button>
+      <button class="btn-secondary" onclick="downloadCSV()">⬇ Download results as CSV</button>
+    </div>
+  </div>
+
+  <div class="footer-note">Developed By PANDT SOFT SOLUTIONS</div>
+</div>
+
+<script>
+let rawData = [];
+let workbookData = null;
+let currentSheetRows = null;
+let chartInstance = null;
+let lastAnalysis = null;
+
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+function showStatus(msg, type){
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg; el.className = 'status ' + type;
+}
+
+// ---------- INPUT HANDLING ----------
+function handleFile(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      workbookData = XLSX.read(data, {type:'array'});
+      const sheetSelect = document.getElementById('sheetSelect');
+      sheetSelect.innerHTML = '';
+      workbookData.SheetNames.forEach(name=>{
+        const opt = document.createElement('option'); opt.value = name; opt.textContent = name;
+        sheetSelect.appendChild(opt);
+      });
+      onSheetChange();
+      showStatus('File loaded: ' + file.name, 'success');
+    }catch(err){ showStatus('Error reading file: ' + err.message, 'error'); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function onSheetChange(){
+  const sheetName = document.getElementById('sheetSelect').value;
+  if(!workbookData || !sheetName) return;
+  const ws = workbookData.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  currentSheetRows = rows;
+  const colSelect = document.getElementById('colSelect');
+  colSelect.innerHTML = '';
+  const nCols = Math.max(...rows.map(r=>r.length));
+  const headerRow = rows[0] || [];
+  for(let c=0;c<nCols;c++){
+    const label = (headerRow[c] !== null && headerRow[c] !== undefined && isNaN(headerRow[c])) ? headerRow[c] : 'Column ' + (c+1);
+    const opt = document.createElement('option'); opt.value = c; opt.textContent = label;
+    colSelect.appendChild(opt);
+  }
+  onColChange();
+}
+function onColChange(){
+  const col = parseInt(document.getElementById('colSelect').value);
+  if(currentSheetRows === null || isNaN(col)) return;
+  let hasHeader = false;
+  if(currentSheetRows.length>0){
+    const v = currentSheetRows[0][col];
+    if(v !== null && v !== undefined && isNaN(v)) hasHeader = true;
+  }
+  const vals = [];
+  for(let r = hasHeader?1:0; r<currentSheetRows.length; r++){
+    const v = currentSheetRows[r][col];
+    if(v === null || v === undefined || v === '') continue;
+    const num = parseFloat(v);
+    if(!isNaN(num)) vals.push(num);
+  }
+  rawData = vals.map((v,i)=>({year:i+1, val:v}));
+  renderSummary();
+}
+function loadManualPaste(){
+  const text = document.getElementById('manualPaste').value;
+  const parts = text.split(/[\n,]+/).map(s=>s.trim()).filter(s=>s.length>0);
+  const vals = parts.map(Number).filter(v=>!isNaN(v));
+  rawData = vals.map((v,i)=>({year:i+1, val:v}));
+  renderManualRows(); renderSummary();
+  showStatus('Loaded ' + vals.length + ' values.', 'success');
+}
+function renderManualRows(){
+  const container = document.getElementById('manualRows'); container.innerHTML = '';
+  rawData.forEach((d, idx)=>{
+    const row = document.createElement('div'); row.className = 'manual-row';
+    row.innerHTML = `<input type="number" step="any" value="${d.val}" onchange="updateManualVal(${idx}, this.value)" style="flex:1;">
+      <button class="rm-btn" onclick="removeManualRow(${idx})">✕</button>`;
+    container.appendChild(row);
+  });
+}
+function updateManualVal(idx, val){ rawData[idx].val = parseFloat(val); renderSummary(); }
+function removeManualRow(idx){ rawData.splice(idx,1); rawData.forEach((d,i)=>d.year=i+1); renderManualRows(); renderSummary(); }
+function addManualRow(){ rawData.push({year: rawData.length+1, val:0}); renderManualRows(); renderSummary(); }
+
+// ---------- STATS HELPERS ----------
+function mean(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+function stdev(arr){ const m = mean(arr), n = arr.length; return Math.sqrt(arr.reduce((s,v)=>s+(v-m)*(v-m),0)/(n-1)); }
+function skewness(arr){
+  const m = mean(arr), s = stdev(arr), n = arr.length;
+  const sum3 = arr.reduce((s3,v)=>s3+Math.pow(v-m,3),0);
+  return (n*sum3) / ((n-1)*(n-2)*Math.pow(s,3));
+}
+function erf(x){
+  const sign = x<0?-1:1; x = Math.abs(x);
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const t = 1/(1+p*x);
+  const y = 1 - (((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+  return sign*y;
+}
+function normCDF(z){ return 0.5*(1+erf(z/Math.sqrt(2))); }
+function invNorm(p){
+  if(p <= 0) return -Infinity; if(p >= 1) return Infinity;
+  const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];
+  const b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];
+  const c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];
+  const d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+  const plow=0.02425, phigh=1-plow; let q,r;
+  if(p<plow){ q=Math.sqrt(-2*Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  else if(p<=phigh){ q=p-0.5; r=q*q; return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1); }
+  else { q=Math.sqrt(-2*Math.log(1-p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+}
+
+// ---------- GUMBEL ----------
+const gumbelTable = [
+  {n:8, yn:0.4843, sn:0.9043},{n:9, yn:0.4902, sn:0.9288},{n:10, yn:0.4952, sn:0.9496},
+  {n:12, yn:0.5035, sn:0.9833},{n:14, yn:0.5100, sn:1.0095},{n:16, yn:0.5157, sn:1.0311},
+  {n:18, yn:0.5202, sn:1.0493},{n:20, yn:0.5236, sn:1.0628},{n:25, yn:0.5309, sn:1.0914},
+  {n:30, yn:0.5362, sn:1.1124},{n:35, yn:0.5403, sn:1.1285},{n:40, yn:0.5436, sn:1.1413},
+  {n:50, yn:0.5485, sn:1.1607},{n:60, yn:0.5521, sn:1.1747},{n:70, yn:0.5548, sn:1.1854},
+  {n:80, yn:0.5569, sn:1.1938},{n:90, yn:0.5586, sn:1.2007},{n:100, yn:0.5600, sn:1.2065},
+  {n:200, yn:0.5672, sn:1.2360},{n:500, yn:0.5724, sn:1.2588},{n:1000, yn:0.5745, sn:1.2685},
+];
+function gumbelYnSn(n){
+  if(n <= gumbelTable[0].n) return {yn:gumbelTable[0].yn, sn:gumbelTable[0].sn};
+  for(let i=0;i<gumbelTable.length-1;i++){
+    const a = gumbelTable[i], b = gumbelTable[i+1];
+    if(n >= a.n && n <= b.n){ const t = (n-a.n)/(b.n-a.n); return { yn: a.yn + t*(b.yn-a.yn), sn: a.sn + t*(b.sn-a.sn) }; }
+  }
+  return {yn:0.5772, sn:1.2825};
+}
+function gumbelQ(T, mean_, std_, n){
+  const {yn, sn} = gumbelYnSn(n);
+  const yT = -Math.log(Math.log(T/(T-1)));
+  const K = (yT - yn)/sn;
+  return mean_ + K*std_;
+}
+// asymptotic Gumbel params for CDF (goodness-of-fit)
+function gumbelParams(mean_, std_){
+  const alpha = std_*Math.sqrt(6)/Math.PI;
+  const u = mean_ - 0.5772157*alpha;
+  return {u, alpha};
+}
+function gumbelCDF(x, mean_, std_){
+  const {u, alpha} = gumbelParams(mean_, std_);
+  return Math.exp(-Math.exp(-(x-u)/alpha));
+}
+
+// ---------- LOG-NORMAL ----------
+function lognormQ(T, muLn, sigmaLn){
+  const z = invNorm(1-1/T);
+  return Math.exp(muLn + z*sigmaLn);
+}
+function lognormCDF(x, muLn, sigmaLn){
+  if(x<=0) return 0;
+  return normCDF((Math.log(x)-muLn)/sigmaLn);
+}
+
+// ---------- LOG-PEARSON III ----------
+function lp3Q(T, mLog, sLog, gLog){
+  const p_nonexceed = 1 - 1/T;
+  const z = invNorm(p_nonexceed);
+  let K;
+  if(Math.abs(gLog) < 1e-6){ K = z; }
+  else { const term = 1 + (z*gLog/6) - (gLog*gLog/36); K = (2/gLog) * (Math.pow(term,3) - 1); }
+  const logQ = mLog + K*sLog;
+  return Math.pow(10, logQ);
+}
+function lp3CDF(x, mLog, sLog, gLog){
+  if(x<=0) return 0;
+  const K = (Math.log10(x)-mLog)/sLog;
+  let z;
+  if(Math.abs(gLog) < 1e-6){ z = K; }
+  else {
+    const inner = 1 + K*gLog/2;
+    if(inner <= 0) return gLog>0 ? 0 : 1;
+    z = (Math.pow(inner, 1/3) - 1 + (gLog*gLog/36)) * 6/gLog;
+  }
+  return normCDF(z);
+}
+
+// ---------- SAMPLE L-MOMENTS ----------
+function sampleLMoments(vals){
+  const x = [...vals].sort((a,b)=>a-b);
+  const n = x.length;
+  // probability weighted moments b0,b1,b2,b3
+  let b0=0,b1=0,b2=0,b3=0;
+  for(let i=0;i<n;i++){
+    const j = i+1;
+    b0 += x[i];
+    b1 += x[i]*(j-1)/(n-1);
+    if(n>2) b2 += x[i]*(j-1)*(j-2)/((n-1)*(n-2));
+    if(n>3) b3 += x[i]*(j-1)*(j-2)*(j-3)/((n-1)*(n-2)*(n-3));
+  }
+  b0/=n; b1/=n; b2/=n; b3/=n;
+  const l1 = b0;
+  const l2 = 2*b1 - b0;
+  const l3 = 6*b2 - 6*b1 + b0;
+  const l4 = 20*b3 - 30*b2 + 12*b1 - b0;
+  return {l1,l2,l3,l4};
+}
+
+// ---------- WAKEBY (fit via L-moments, Nelder-Mead) ----------
+function wakebyTheoreticalLMoments(p){
+  const [xi, alpha, beta, gamma, delta] = p;
+  const l1 = xi + alpha/(1+beta) - gamma/(1-delta);
+  const l2 = alpha/((1+beta)*(2+beta)) + gamma/((1-delta)*(2-delta));
+  const l3 = alpha*(1-beta)/((1+beta)*(2+beta)*(3+beta)) - gamma*(1+delta)/((1-delta)*(2-delta)*(3-delta));
+  const l4 = alpha*(1-beta)*(2-beta)/((1+beta)*(2+beta)*(3+beta)*(4+beta)) + gamma*(1+delta)*(2+delta)/((1-delta)*(2-delta)*(3-delta)*(4-delta));
+  return {l1,l2,l3,l4};
+}
+function wakebyQuantile(F, p){
+  const [xi, alpha, beta, gamma, delta] = p;
+  const term1 = Math.abs(beta) < 1e-8 ? -alpha*Math.log(1-F) : (alpha/beta)*(1-Math.pow(1-F,beta));
+  const term2 = Math.abs(delta) < 1e-8 ? -gamma*Math.log(1-F)*-1 : (gamma/delta)*(1-Math.pow(1-F,-delta));
+  return xi + term1 - term2;
+}
+function fitWakeby(vals){
+  const {l1,l2,l3,l4} = sampleLMoments(vals);
+  const s = stdev(vals), m = mean(vals);
+  // initial guess based on sample stats
+  let x0 = [Math.min(...vals)*0.8, s*1.5, 0.8, s*0.3, 0.2];
+  function cost(p){
+    const [xi, alpha, beta, gamma, delta] = p;
+    // validity penalties
+    let pen = 0;
+    if(alpha<=0) pen += 1e6*(1+Math.abs(alpha));
+    if(gamma<0) pen += 1e6*(1+Math.abs(gamma));
+    if(delta>=1) pen += 1e6*(1+Math.abs(delta-1));
+    if(1+beta<=0.01) pen += 1e6;
+    if(1-delta<=0.01) pen += 1e6;
+    if(xi>Math.min(...vals)) pen += 1e5*(xi-Math.min(...vals)+1);
+    if(pen>0) return pen;
+    const th = wakebyTheoreticalLMoments(p);
+    const e1 = (th.l1-l1)/ (Math.abs(l1)+1e-6);
+    const e2 = (th.l2-l2)/ (Math.abs(l2)+1e-6);
+    const e3 = (th.l3-l3)/ (Math.abs(l3)+1e-6);
+    const e4 = (th.l4-l4)/ (Math.abs(l4)+1e-6);
+    return e1*e1 + e2*e2 + e3*e3 + e4*e4;
+  }
+  // Nelder-Mead simplex
+  let best = nelderMead(cost, x0, 4000);
+  return {params: best, lmoments:{l1,l2,l3,l4}};
+}
+function nelderMead(f, x0, maxIter){
+  const n = x0.length;
+  let simplex = [x0.slice()];
+  for(let i=0;i<n;i++){
+    const xi = x0.slice();
+    xi[i] += (Math.abs(xi[i])>1e-6 ? xi[i]*0.1 : 0.1);
+    simplex.push(xi);
+  }
+  let fvals = simplex.map(f);
+  const alpha=1, gammaR=2, rho=0.5, sigma=0.5;
+  for(let iter=0; iter<maxIter; iter++){
+    const idx = fvals.map((v,i)=>i).sort((a,b)=>fvals[a]-fvals[b]);
+    simplex = idx.map(i=>simplex[i]); fvals = idx.map(i=>fvals[i]);
+    if(fvals[n] - fvals[0] < 1e-12) break;
+    const centroid = new Array(n).fill(0);
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++) centroid[j]+=simplex[i][j];
+    for(let j=0;j<n;j++) centroid[j]/=n;
+    const worst = simplex[n];
+    const xr = centroid.map((c,j)=>c + alpha*(c-worst[j]));
+    const fr = f(xr);
+    if(fr < fvals[0]){
+      const xe = centroid.map((c,j)=>c + gammaR*(xr[j]-c));
+      const fe = f(xe);
+      if(fe<fr){ simplex[n]=xe; fvals[n]=fe; } else { simplex[n]=xr; fvals[n]=fr; }
+    } else if(fr < fvals[n-1]){
+      simplex[n]=xr; fvals[n]=fr;
+    } else {
+      const xc = centroid.map((c,j)=>c + rho*(worst[j]-c));
+      const fc = f(xc);
+      if(fc < fvals[n]){ simplex[n]=xc; fvals[n]=fc; }
+      else {
+        for(let i=1;i<=n;i++){
+          simplex[i] = simplex[i].map((v,j)=>simplex[0][j]+sigma*(v-simplex[0][j]));
+          fvals[i] = f(simplex[i]);
+        }
+      }
+    }
+  }
+  const idx = fvals.map((v,i)=>i).sort((a,b)=>fvals[a]-fvals[b]);
+  return simplex[idx[0]];
+}
+function wakebyCDF(x, p){
+  // invert quantile function via bisection on F in (0, 1-eps)
+  let lo=1e-8, hi=1-1e-8;
+  for(let it=0; it<80; it++){
+    const mid = (lo+hi)/2;
+    const q = wakebyQuantile(mid, p);
+    if(q < x) lo = mid; else hi = mid;
+  }
+  return (lo+hi)/2;
+}
+
+// ---------- KS TEST ----------
+function ksTest(vals, cdfFn){
+  const x = [...vals].sort((a,b)=>a-b);
+  const n = x.length;
+  let D = 0;
+  for(let i=0;i<n;i++){
+    const F = cdfFn(x[i]);
+    const d1 = Math.abs((i+1)/n - F);
+    const d2 = Math.abs(F - i/n);
+    D = Math.max(D, d1, d2);
+  }
+  const Dcrit = 1.36/Math.sqrt(n);
+  return {D, Dcrit, pass: D < Dcrit};
+}
+
+// ---------- RENDER SUMMARY ----------
+function renderSummary(){
+  const summaryEl = document.getElementById('seriesSummary');
+  const statGrid = document.getElementById('statGrid');
+  const vals = rawData.map(d=>d.val).filter(v=>!isNaN(v) && v>0);
+  if(vals.length < 3){
+    summaryEl.textContent = 'Need at least 3 valid positive values. Currently: ' + vals.length;
+    statGrid.style.display = 'none'; return;
+  }
+  summaryEl.textContent = '';
+  statGrid.style.display = 'grid';
+  const n = vals.length, m = mean(vals), s = stdev(vals), g = skewness(vals);
+  const logVals = vals.map(v=>Math.log10(v));
+  const mLog = mean(logVals), sLog = stdev(logVals);
+  statGrid.innerHTML = `
+    <div class="stat-box"><div class="val">${n}</div><div class="lbl">Sample size N</div></div>
+    <div class="stat-box"><div class="val">${m.toFixed(2)}</div><div class="lbl">Mean</div></div>
+    <div class="stat-box"><div class="val">${s.toFixed(2)}</div><div class="lbl">Std Dev</div></div>
+    <div class="stat-box"><div class="val">${g.toFixed(3)}</div><div class="lbl">Skew (Cs)</div></div>
+    <div class="stat-box"><div class="val">${mLog.toFixed(3)}</div><div class="lbl">Mean (log10)</div></div>
+    <div class="stat-box"><div class="val">${sLog.toFixed(3)}</div><div class="lbl">Std Dev (log10)</div></div>
+  `;
+}
+
+const returnPeriods = [2, 5, 10, 25, 50, 100, 200];
+
+function buildCurve(fn, argsFn, from, to, steps){
+  const pts = [];
+  for(let i=0;i<=steps;i++){
+    const T = from * Math.pow(to/from, i/steps);
+    pts.push({x:T, y:fn(T, ...argsFn())});
+  }
+  return pts;
+}
+
+function runAnalysis(){
+  const vals = rawData.map(d=>d.val).filter(v=>!isNaN(v) && v>0);
+  if(vals.length < 8){
+    showStatus('Need at least 8 valid positive values to run full analysis (Wakeby needs a reasonable sample size).', 'error');
+    return;
+  }
+  const n = vals.length;
+  const m = mean(vals), s = stdev(vals);
+  const logVals = vals.map(v=>Math.log10(v));
+  const mLog = mean(logVals), sLog = stdev(logVals), gLog = skewness(logVals);
+  const lnVals = vals.map(v=>Math.log(v));
+  const muLn = mean(lnVals), sigmaLn = stdev(lnVals);
+
+  showStatus('Fitting Wakeby distribution (numerical L-moment optimization)...', 'success');
+
+  const wak = fitWakeby(vals);
+  const wp = wak.params;
+
+  // Results table
+  let html = '<tr><th>Return Period T (yrs)</th><th>Exceed. Prob (%)</th><th>Gumbel</th><th>Log-Normal</th><th>Log-Pearson III</th><th>Wakeby</th></tr>';
+  const gumbelPts=[], lognPts=[], lp3Pts=[], wakPts=[];
+  const resultsRows = [];
+  returnPeriods.forEach(T=>{
+    const qG = gumbelQ(T, m, s, n);
+    const qLN = lognormQ(T, muLn, sigmaLn);
+    const qL = lp3Q(T, mLog, sLog, gLog);
+    const qW = wakebyQuantile(1-1/T, wp);
+    gumbelPts.push({x:T,y:qG}); lognPts.push({x:T,y:qLN}); lp3Pts.push({x:T,y:qL}); wakPts.push({x:T,y:qW});
+    resultsRows.push([T, (100/T).toFixed(2), qG.toFixed(2), qLN.toFixed(2), qL.toFixed(2), qW.toFixed(2)]);
+    html += `<tr><td>${T}</td><td>${(100/T).toFixed(2)}</td><td>${qG.toFixed(2)}</td><td>${qLN.toFixed(2)}</td><td>${qL.toFixed(2)}</td><td>${qW.toFixed(2)}</td></tr>`;
+  });
+  document.getElementById('resultsTable').innerHTML = html;
+  document.getElementById('resultsCard').style.display = 'block';
+
+  // Goodness of fit
+  const ksG = ksTest(vals, x=>gumbelCDF(x, m, s));
+  const ksLN = ksTest(vals, x=>lognormCDF(x, muLn, sigmaLn));
+  const ksL = ksTest(vals, x=>lp3CDF(x, mLog, sLog, gLog));
+  const ksW = ksTest(vals, x=>wakebyCDF(x, wp));
+  const gofRows = [
+    ['Gumbel (EV-I)', ksG], ['Log-Normal', ksLN], ['Log-Pearson III', ksL], ['Wakeby', ksW]
+  ];
+  let gofHtml = '<tr><th>Distribution</th><th>D (max)</th><th>D critical (α=0.05)</th><th>Result</th></tr>';
+  gofRows.forEach(([name, r])=>{
+    gofHtml += `<tr><td>${name}</td><td>${r.D.toFixed(4)}</td><td>${r.Dcrit.toFixed(4)}</td><td><span class="gof-badge ${r.pass?'gof-pass':'gof-fail'}">${r.pass?'Pass':'Fail'}</span></td></tr>`;
+  });
+  document.getElementById('gofTable').innerHTML = gofHtml;
+  const best = gofRows.reduce((a,b)=> a[1].D < b[1].D ? a : b);
+  document.getElementById('gofSummary').innerHTML = `Best fit by K–S statistic: <b style="color:var(--accent2)">${best[0]}</b> (D = ${best[1].D.toFixed(4)}).`;
+  document.getElementById('gofCard').style.display = 'block';
+
+  // empirical plotting positions
+  const sorted = [...vals].sort((a,b)=>b-a);
+  const empirical = sorted.map((v,i)=>{ const P=(i+1)/(n+1); return {x:1/P, y:v}; });
+
+  drawChart(empirical, gumbelPts, lognPts, lp3Pts, wakPts, m, s, n, muLn, sigmaLn, mLog, sLog, gLog, wp);
+  document.getElementById('chartCard').style.display = 'block';
+  document.getElementById('reportCard').style.display = 'block';
+
+  lastAnalysis = {
+    vals, n, m, s, mLog, sLog, gLog, muLn, sigmaLn, wp,
+    resultsRows, gofRows, empirical,
+    gumbelPts, lognPts, lp3Pts, wakPts
+  };
+  showStatus('Analysis complete: N=' + n + ' events processed.', 'success');
+}
+
+function drawChart(empirical, gumbelPts, lognPts, lp3Pts, wakPts, m, s, n, muLn, sigmaLn, mLog, sLog, gLog, wp){
+  const ctx = document.getElementById('freqChart').getContext('2d');
+  if(chartInstance) chartInstance.destroy();
+  const smoothGumbel = buildCurve(gumbelQ, ()=>[m,s,n], 1.05, 500, 60);
+  const smoothLogn = buildCurve(lognormQ, ()=>[muLn,sigmaLn], 1.05, 500, 60);
+  const smoothLP3 = buildCurve(lp3Q, ()=>[mLog,sLog,gLog], 1.05, 500, 60);
+  const smoothWak = [];
+  for(let i=0;i<=60;i++){ const T = 1.05*Math.pow(500/1.05, i/60); smoothWak.push({x:T, y:wakebyQuantile(1-1/T, wp)}); }
+
+  chartInstance = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets: [
+      { label:'Observed data', data: empirical, backgroundColor:'#fbbf24', borderColor:'#fbbf24', pointRadius:4, showLine:false },
+      { label:'Gumbel fit', data: smoothGumbel, borderColor:'#38bdf8', backgroundColor:'transparent', showLine:true, pointRadius:0, borderWidth:2 },
+      { label:'Log-Normal fit', data: smoothLogn, borderColor:'#a78bfa', backgroundColor:'transparent', showLine:true, pointRadius:0, borderWidth:2, borderDash:[2,2] },
+      { label:'Log-Pearson III fit', data: smoothLP3, borderColor:'#22d3ee', backgroundColor:'transparent', showLine:true, pointRadius:0, borderWidth:2, borderDash:[6,3] },
+      { label:'Wakeby fit', data: smoothWak, borderColor:'#f472b6', backgroundColor:'transparent', showLine:true, pointRadius:0, borderWidth:2, borderDash:[1,4] },
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{ type:'logarithmic', title:{display:true,text:'Return Period T (years)',color:'#94a3b8'}, ticks:{color:'#94a3b8'}, grid:{color:'#243043'} },
+        y:{ title:{display:true,text:'Discharge',color:'#94a3b8'}, ticks:{color:'#94a3b8'}, grid:{color:'#243043'} }
+      },
+      plugins:{
+        legend:{labels:{color:'#e5e7eb'}},
+        tooltip:{ callbacks:{ label: function(ctx){ return ctx.dataset.label + ': T=' + ctx.parsed.x.toFixed(1) + 'y, Q=' + ctx.parsed.y.toFixed(2); } } }
+      }
+    }
+  });
+}
+
+function downloadCSV(){
+  if(!lastAnalysis) return;
+  const r = lastAnalysis;
+  let csv = 'Return Period (yrs),Exceedance Probability (%),Gumbel,Log-Normal,Log-Pearson III,Wakeby\n';
+  r.resultsRows.forEach(row=>{ csv += row.join(',') + '\n'; });
+  csv += `\nN,${r.n}\nMean,${r.m.toFixed(4)}\nStdDev,${r.s.toFixed(4)}\nLogMean,${r.mLog.toFixed(4)}\nLogStdDev,${r.sLog.toFixed(4)}\nLogSkew,${r.gLog.toFixed(4)}\nLnMean,${r.muLn.toFixed(4)}\nLnStdDev,${r.sigmaLn.toFixed(4)}\n`;
+  csv += `\nGoodness of Fit (K-S)\nDistribution,D,Dcrit,Result\n`;
+  r.gofRows.forEach(([name,res])=>{ csv += `${name},${res.D.toFixed(4)},${res.Dcrit.toFixed(4)},${res.pass?'Pass':'Fail'}\n`; });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'flood_frequency_results.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---------- PDF REPORT ----------
+function generatePDF(){
+  if(!lastAnalysis){ showStatus('Run the analysis first.', 'error'); return; }
+  const r = lastAnalysis;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let y = 40;
+
+  doc.setFontSize(18); doc.setTextColor(20,40,70);
+  doc.text('Flood Frequency Analysis Report', 40, y); y += 22;
+  doc.setFontSize(10); doc.setTextColor(100);
+  doc.text('Generated: ' + new Date().toLocaleString(), 40, y); y += 24;
+
+  doc.setFontSize(13); doc.setTextColor(20,40,70);
+  doc.text('1. Input Data Series', 40, y); y += 6;
+  doc.autoTable({
+    startY: y+6,
+    head: [['#', 'Value']],
+    body: r.vals.map((v,i)=>[i+1, v]),
+    styles:{fontSize:8, cellPadding:2},
+    headStyles:{fillColor:[56,189,248]},
+    margin:{left:40, right:40},
+    theme:'grid'
+  });
+  y = doc.lastAutoTable.finalY + 20;
+
+  if(y > 680){ doc.addPage(); y = 40; }
+  doc.setFontSize(13); doc.setTextColor(20,40,70);
+  doc.text('2. Summary Statistics', 40, y); y += 10;
+  doc.autoTable({
+    startY: y+6,
+    head:[['Statistic','Value']],
+    body:[
+      ['Sample size (N)', r.n],
+      ['Mean', r.m.toFixed(4)],
+      ['Standard deviation', r.s.toFixed(4)],
+      ['Skew (Cs)', skewness(r.vals).toFixed(4)],
+      ['Mean of log10(x)', r.mLog.toFixed(4)],
+      ['Std dev of log10(x)', r.sLog.toFixed(4)],
+      ['Skew of log10(x)', r.gLog.toFixed(4)],
+      ['Mean of ln(x)', r.muLn.toFixed(4)],
+      ['Std dev of ln(x)', r.sigmaLn.toFixed(4)],
+    ],
+    styles:{fontSize:9, cellPadding:3}, headStyles:{fillColor:[56,189,248]},
+    margin:{left:40, right:40}, theme:'grid'
+  });
+  y = doc.lastAutoTable.finalY + 20;
+
+  if(y > 620){ doc.addPage(); y = 40; }
+  doc.setFontSize(13); doc.setTextColor(20,40,70);
+  doc.text('3. Fitted Distribution Parameters', 40, y); y += 10;
+  const {u:gu, alpha:ga} = gumbelParams(r.m, r.s);
+  doc.autoTable({
+    startY: y+6,
+    head:[['Distribution','Parameters']],
+    body:[
+      ['Gumbel (EV-I)', `location u = ${gu.toFixed(4)}, scale α = ${ga.toFixed(4)}`],
+      ['Log-Normal', `mu(ln) = ${r.muLn.toFixed(4)}, sigma(ln) = ${r.sigmaLn.toFixed(4)}`],
+      ['Log-Pearson III', `mean(log10) = ${r.mLog.toFixed(4)}, std(log10) = ${r.sLog.toFixed(4)}, skew(log10) = ${r.gLog.toFixed(4)}`],
+      ['Wakeby', `xi=${r.wp[0].toFixed(3)}, alpha=${r.wp[1].toFixed(3)}, beta=${r.wp[2].toFixed(3)}, gamma=${r.wp[3].toFixed(3)}, delta=${r.wp[4].toFixed(3)}`],
+    ],
+    styles:{fontSize:9, cellPadding:3}, headStyles:{fillColor:[56,189,248]},
+    margin:{left:40, right:40}, theme:'grid'
+  });
+  y = doc.lastAutoTable.finalY + 20;
+
+  if(y > 600){ doc.addPage(); y = 40; }
+  doc.setFontSize(13); doc.setTextColor(20,40,70);
+  doc.text('4. Estimated Discharge by Return Period', 40, y); y += 10;
+  doc.autoTable({
+    startY: y+6,
+    head:[['T (yrs)','Exceed. Prob (%)','Gumbel','Log-Normal','Log-Pearson III','Wakeby']],
+    body: r.resultsRows,
+    styles:{fontSize:9, cellPadding:3}, headStyles:{fillColor:[56,189,248]},
+    margin:{left:40, right:40}, theme:'grid'
+  });
+  y = doc.lastAutoTable.finalY + 20;
+
+  if(y > 620){ doc.addPage(); y = 40; }
+  doc.setFontSize(13); doc.setTextColor(20,40,70);
+  doc.text('5. Goodness of Fit — Kolmogorov–Smirnov Test', 40, y); y += 10;
+  doc.autoTable({
+    startY: y+6,
+    head:[['Distribution','D (max)','D critical (α=0.05)','Result']],
+    body: r.gofRows.map(([name,res])=>[name, res.D.toFixed(4), res.Dcrit.toFixed(4), res.pass?'Pass':'Fail']),
+    styles:{fontSize:9, cellPadding:3}, headStyles:{fillColor:[56,189,248]},
+    margin:{left:40, right:40}, theme:'grid'
+  });
+  y = doc.lastAutoTable.finalY + 24;
+
+  if(y > 650){ doc.addPage(); y = 40; }
+  doc.setFontSize(9); doc.setTextColor(110);
+  const notes = [
+    'Methodology notes:',
+    '- Gumbel (EV-I): frequency-factor method using sample-size-adjusted reduced mean/std (Yn, Sn) tables; CDF for K-S test uses asymptotic parameters.',
+    '- Log-Normal: 2-parameter fit on ln(x); quantiles via standard normal inverse CDF.',
+    '- Log-Pearson III: fit on log10(x) mean/std/skew; frequency factor via Wilson-Hilferty approximation.',
+    '- Wakeby: 5-parameter distribution fitted by matching sample L-moments (L1-L4) via numerical (Nelder-Mead) optimization.',
+    '- K-S test: D = max|F_empirical - F_fitted|; critical value approximated as 1.36/sqrt(N) at 5% significance.',
+    'This report is generated for engineering reference; verify against applicable local design standards before use.'
+  ];
+  notes.forEach(line=>{ doc.text(line, 40, y, {maxWidth: pageWidth-80}); y += 13; });
+
+  doc.save('flood_frequency_report.pdf');
+}
+
+function clearAll(){
+  rawData = [];
+  document.getElementById('manualRows').innerHTML = '';
+  document.getElementById('resultsCard').style.display = 'none';
+  document.getElementById('gofCard').style.display = 'none';
+  document.getElementById('chartCard').style.display = 'none';
+  document.getElementById('reportCard').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('sheetSelect').innerHTML = '<option>—</option>';
+  document.getElementById('colSelect').innerHTML = '<option>—</option>';
+  lastAnalysis = null;
+  renderSummary();
+  showStatus('Cleared.', 'success');
+}
+
+loadManualPaste();
+</script>
+</body>
+</html>
